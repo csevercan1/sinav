@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BİLSEM Sınavı — 50 Soru (Kolay Seviye)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="brand-bar">
+      <div class="brand-left">
+        <span class="brand-pill">BİLSEM SINAVI</span>
+        <span class="level-pill">Kolay Seviye</span>
+      </div>
+    </header>
+
+    <!-- START SCREEN -->
+    <section id="startScreen" class="card">
+      <div class="start-hero">
+        <h1>BİLSEM Hazırlık Sınavı</h1>
+        <p class="start-subtitle">
+          Kitapçıktaki 50 görsel mantık ve dikkat sorusu ile süreli deneme sınavı.
+        </p>
+
+        <div class="info-grid">
+          <div class="info-box">
+            <span id="totalQInfo" class="info-val">50</span>
+            <span class="info-lbl">Toplam Soru</span>
+          </div>
+          <div class="info-box">
+            <span class="info-val">60 sn</span>
+            <span class="info-lbl">Soru Süresi</span>
+          </div>
+          <div class="info-box">
+            <span class="info-val">Son 10 sn</span>
+            <span class="info-lbl">Ekran Sayacı</span>
+          </div>
+          <div class="info-box">
+            <span class="info-val">Otomatik</span>
+            <span class="info-lbl">Süre Bitince Geçiş</span>
+          </div>
+        </div>
+
+        <div class="rules-box">
+          <h3>Sınav Kuralları</h3>
+          <ul>
+            <li>Her soru için <strong>60 saniye</strong> çözüm süresi verilir.</li>
+            <li>Sürenin yalnızca <strong>son 10 saniyesi</strong> ekranda geri sayım olarak gösterilir.</li>
+            <li>60 saniye içinde soru cevaplanmazsa sistem <strong>otomatik olarak</strong> sonraki soruya geçer.</li>
+            <li>Sınav tamamlandığında toplam <strong>doğru, yanlış ve boş</strong> sayınız hesaplanır.</li>
+          </ul>
+        </div>
+
+        <div class="settings-row">
+          <label class="toggle-label">
+            <input type="checkbox" id="soundToggle" checked />
+            <span>Son 10 saniye uyarı sesi</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="autoAdvanceToggle" />
+            <span>Şıkka tıklayınca otomatik geç</span>
+          </label>
+        </div>
+
+        <button id="startBtn" type="button" class="btn btn-primary btn-lg">
+          Sınavı Başlat
+        </button>
+      </div>
+    </section>
+
+    <!-- QUIZ SCREEN -->
+    <section id="quizScreen" class="hidden">
+      <div class="quiz-topbar">
+        <div class="progress-group">
+          <div class="progress-meta">
+            <span id="qCounter" class="q-counter">Soru 1 / 50</span>
+            <span id="answeredCounter" class="answered-counter">Cevaplanan: 0</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill" style="width: 2%"></div>
+          </div>
+        </div>
+
+        <div class="timer-zone">
+          <div id="timerCalm" class="timer-calm">
+            <span class="timer-dot"></span>
+            <span>60 sn süre aktif</span>
+          </div>
+          <div id="timerUrgent" class="timer-urgent hidden" aria-live="polite">
+            <span class="timer-urgent-label">Son</span>
+            <span id="timerUrgentNum" class="timer-urgent-num">10</span>
+            <span class="timer-urgent-label">sn</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card question-card">
+        <div class="question-header">
+          <span id="qNumBadge" class="q-num-badge">1</span>
+          <h2 id="qTitle" class="q-title">Soru yükleniyor...</h2>
+        </div>
+
+        <div id="promptStage" class="prompt-stage">
+          <img id="promptImg" src="" alt="Soru görseli" />
+        </div>
+
+        <div id="optionsGrid" class="options-grid"></div>
+
+        <div class="quiz-footer">
+          <button id="finishEarlyBtn" type="button" class="btn btn-ghost-danger">
+            Sınavı Bitir
+          </button>
+          <span class="kbd-hint">Kısayol: A / B / C veya 1 / 2 / 3 • Enter ile geç</span>
+          <button id="nextBtn" type="button" class="btn btn-secondary">
+            Soruyu Atla →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS SCREEN -->
+    <section id="resultsScreen" class="card hidden">
+      <div class="results-header">
+        <h1>Sınav Tamamlandı!</h1>
+        <p id="resultsSubtitle" class="start-subtitle"></p>
+      </div>
+
+      <div class="results-stats">
+        <div class="stat-card correct">
+          <span id="resCorrect" class="stat-num">0 / 50</span>
+          <span class="stat-label">Doğru Sayısı</span>
+        </div>
+        <div class="stat-card wrong">
+          <span id="resWrong" class="stat-num">0</span>
+          <span class="stat-label">Yanlış Sayısı</span>
+        </div>
+        <div class="stat-card blank">
+          <span id="resBlank" class="stat-num">0</span>
+          <span class="stat-label">Boş (Süre Doldu)</span>
+        </div>
+        <div class="stat-card rate">
+          <span id="resRate" class="stat-num">%0</span>
+          <span class="stat-label">Başarı Oranı</span>
+        </div>
+      </div>
+
+      <div class="results-actions">
+        <button id="restartBtn" type="button" class="btn btn-primary">
+          Tüm Sınavı Tekrar Çöz
+        </button>
+        <button id="retryWrongBtn" type="button" class="btn btn-secondary hidden">
+          Yanlış ve Boşları Tekrar Çöz
+        </button>
+      </div>
+
+      <div class="review-header">
+        <h3>Soru Bazlı Sonuçlar (İncelemek için soruya tıklayın)</h3>
+        <div id="filterTabs" class="filter-tabs">
+          <button type="button" class="filter-btn active" data-filter="all">Tümü</button>
+          <button type="button" class="filter-btn" data-filter="correct">Doğru</button>
+          <button type="button" class="filter-btn" data-filter="wrong">Yanlış</button>
+          <button type="button" class="filter-btn" data-filter="blank">Boş</button>
+        </div>
+      </div>
+
+      <div id="reviewGrid" class="review-grid"></div>
+    </section>
+  </div>
+
+  <!-- TIMEOUT TOAST -->
+  <div id="timeoutToast" class="timeout-toast hidden" role="status" aria-live="assertive"></div>
+
+  <!-- REVIEW MODAL -->
+  <div id="reviewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="modalTitle">Soru Detayı</h3>
+          <p id="modalStatus" class="answered-counter"></p>
+        </div>
+        <button id="modalCloseBtn" type="button" class="modal-close" aria-label="Kapat">×</button>
+      </div>
+      <div id="modalPromptStage" class="prompt-stage">
+        <img id="modalPromptImg" src="" alt="Soru görseli" />
+      </div>
+      <div id="modalOptions" class="options-grid"></div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
