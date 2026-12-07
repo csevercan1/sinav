@@ -2,7 +2,25 @@
   const QUESTION_DURATION_SEC = 60;
   const VISIBLE_COUNTDOWN_SEC = 10;
 
-  const allQuestions = Array.isArray(window.EXAM_QUESTIONS) ? window.EXAM_QUESTIONS : [];
+  const rawExamSets = Array.isArray(window.EXAM_SETS) ? window.EXAM_SETS : [];
+  const examSets = rawExamSets.length > 0
+    ? rawExamSets
+    : (Array.isArray(window.EXAM_QUESTIONS) && window.EXAM_QUESTIONS.length > 0
+        ? [{
+            id: 'default',
+            title: 'BİLSEM Hazırlık Sınavı',
+            level: 'Karma',
+            description: `${window.EXAM_QUESTIONS.length} Soru`,
+            folder: 'default',
+            optionCount: 3,
+            questions: window.EXAM_QUESTIONS,
+          }]
+        : []);
+
+  // Header controls
+  const headerLevelPillEl = document.getElementById('headerLevelPill');
+  const headerExamNameEl = document.getElementById('headerExamName');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
 
   // Screens
   const startScreen = document.getElementById('startScreen');
@@ -10,6 +28,10 @@
   const resultsScreen = document.getElementById('resultsScreen');
 
   // Start controls
+  const examCountBadgeEl = document.getElementById('examCountBadge');
+  const levelFiltersEl = document.getElementById('levelFilters');
+  const examGridEl = document.getElementById('examGrid');
+  const startSubtitleEl = document.getElementById('startSubtitle');
   const startBtn = document.getElementById('startBtn');
   const soundToggle = document.getElementById('soundToggle');
   const autoAdvanceToggle = document.getElementById('autoAdvanceToggle');
@@ -27,6 +49,7 @@
   const promptStageEl = document.getElementById('promptStage');
   const promptImgEl = document.getElementById('promptImg');
   const optionsGridEl = document.getElementById('optionsGrid');
+  const kbdHintEl = document.getElementById('kbdHint');
   const nextBtn = document.getElementById('nextBtn');
   const finishEarlyBtn = document.getElementById('finishEarlyBtn');
   const timeoutToastEl = document.getElementById('timeoutToast');
@@ -39,6 +62,7 @@
   const resultsSubtitleEl = document.getElementById('resultsSubtitle');
   const restartBtn = document.getElementById('restartBtn');
   const retryWrongBtn = document.getElementById('retryWrongBtn');
+  const chooseOtherBtn = document.getElementById('chooseOtherBtn');
   const filterTabsEl = document.getElementById('filterTabs');
   const reviewGridEl = document.getElementById('reviewGrid');
 
@@ -52,9 +76,12 @@
   const modalOptionsEl = document.getElementById('modalOptions');
 
   // State
+  let activeLevelFilter = 'all';
+  let selectedExamId = examSets.length > 0 ? examSets[0].id : null;
+  let currentExam = examSets.length > 0 ? examSets[0] : null;
   let activeQuestions = [];
   let currentIndex = 0;
-  let userAnswers = {}; // questionId -> 'A' | 'B' | 'C' | null
+  let userAnswers = {}; // questionId -> 'A' | 'B' | 'C' | 'D' | 'E' | null
   let selectedOption = null;
   let deadlineMs = 0;
   let lastShownSecond = null;
@@ -65,8 +92,137 @@
   let currentFilter = 'all';
   let audioCtx = null;
 
-  if (totalQInfo) {
-    totalQInfo.textContent = String(allQuestions.length);
+  function getLevelClass(level) {
+    const normalized = String(level || '').toLowerCase();
+    if (normalized === 'orta') return 'level-orta';
+    if (normalized === 'zor') return 'level-zor';
+    if (normalized === 'karma') return 'level-karma';
+    return '';
+  }
+
+  function getFilteredExams() {
+    if (activeLevelFilter === 'all') return examSets;
+    return examSets.filter((exam) => exam.level === activeLevelFilter);
+  }
+
+  function getSelectedExam() {
+    return examSets.find((exam) => exam.id === selectedExamId) || null;
+  }
+
+  function getOptionLetters(q) {
+    if (!q || !q.options) return ['A', 'B', 'C'];
+    return Object.keys(q.options);
+  }
+
+  function updateHeaderState(screenName) {
+    const exam = screenName === 'start' ? getSelectedExam() : currentExam;
+
+    if (headerLevelPillEl) {
+      headerLevelPillEl.className = 'level-pill';
+      if (screenName === 'start' && activeLevelFilter === 'all' && !exam) {
+        headerLevelPillEl.textContent = 'Tüm Seviyeler';
+      } else if (exam) {
+        headerLevelPillEl.textContent = exam.level;
+        const lvlClass = getLevelClass(exam.level);
+        if (lvlClass) headerLevelPillEl.classList.add(lvlClass);
+      } else {
+        headerLevelPillEl.textContent = 'Tüm Seviyeler';
+      }
+    }
+
+    if (headerExamNameEl) {
+      if (screenName !== 'start' && exam) {
+        headerExamNameEl.textContent = exam.title;
+        headerExamNameEl.classList.remove('hidden');
+      } else {
+        headerExamNameEl.textContent = '';
+        headerExamNameEl.classList.add('hidden');
+      }
+    }
+
+    if (backToMenuBtn) {
+      backToMenuBtn.classList.toggle('hidden', screenName === 'start');
+    }
+  }
+
+  function renderExamSelector() {
+    const filtered = getFilteredExams();
+
+    if (examCountBadgeEl) {
+      examCountBadgeEl.textContent = String(filtered.length);
+    }
+
+    if (filtered.length > 0 && !filtered.some((exam) => exam.id === selectedExamId)) {
+      selectedExamId = filtered[0].id;
+    } else if (filtered.length === 0) {
+      selectedExamId = null;
+    }
+
+    if (examGridEl) {
+      examGridEl.innerHTML = '';
+
+      if (filtered.length === 0) {
+        const emptyMsg = document.createElement('div');
+        emptyMsg.className = 'exam-meta';
+        emptyMsg.textContent = 'Bu seviyede kitapçık bulunamadı.';
+        examGridEl.appendChild(emptyMsg);
+      } else {
+        filtered.forEach((exam) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'exam-card';
+          if (exam.id === selectedExamId) {
+            card.classList.add('selected');
+          }
+          card.dataset.examId = exam.id;
+
+          const top = document.createElement('div');
+          top.className = 'exam-card-top';
+
+          const levelTag = document.createElement('span');
+          const lvlClass = getLevelClass(exam.level);
+          levelTag.className = `exam-level-tag${lvlClass ? ` ${lvlClass}` : ''}`;
+          levelTag.textContent = exam.level;
+          top.appendChild(levelTag);
+
+          const folderTag = document.createElement('span');
+          folderTag.className = 'exam-folder-tag';
+          folderTag.textContent = exam.folder || exam.id;
+          top.appendChild(folderTag);
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'exam-title';
+          titleEl.textContent = exam.title;
+
+          const metaEl = document.createElement('div');
+          metaEl.className = 'exam-meta';
+          metaEl.textContent = exam.description || `${exam.questions.length} Soru`;
+
+          card.appendChild(top);
+          card.appendChild(titleEl);
+          card.appendChild(metaEl);
+
+          card.addEventListener('click', () => {
+            selectedExamId = exam.id;
+            renderExamSelector();
+          });
+
+          examGridEl.appendChild(card);
+        });
+      }
+    }
+
+    const selected = getSelectedExam();
+    if (totalQInfo) {
+      totalQInfo.textContent = selected ? String(selected.questions.length) : '0';
+    }
+    if (startBtn) {
+      startBtn.disabled = !selected || selected.questions.length === 0;
+    }
+    if (startSubtitleEl && selected) {
+      startSubtitleEl.textContent = `Seçili kitapçık: ${selected.title} (${selected.description || `${selected.questions.length} Soru`})`;
+    }
+    updateHeaderState('start');
   }
 
   function playBeep(urgent = false) {
@@ -111,10 +267,25 @@
     quizScreen.classList.add('hidden');
     resultsScreen.classList.add('hidden');
     screen.classList.remove('hidden');
+
+    if (screen === startScreen) updateHeaderState('start');
+    else if (screen === quizScreen) updateHeaderState('quiz');
+    else if (screen === resultsScreen) updateHeaderState('results');
   }
 
-  function startExam(questionList) {
+  function goToStartScreen() {
     clearTimers();
+    isTransitioning = false;
+    timeoutToastEl.classList.add('hidden');
+    closeModal();
+    renderExamSelector();
+    showScreen(startScreen);
+  }
+
+  function startExam(exam, questionList) {
+    if (!exam || !Array.isArray(questionList) || questionList.length === 0) return;
+    clearTimers();
+    currentExam = exam;
     activeQuestions = questionList.slice();
     currentIndex = 0;
     userAnswers = {};
@@ -124,12 +295,45 @@
     renderCurrentQuestion();
   }
 
+  function configureOptionsGridLayout(gridEl, q, letters) {
+    gridEl.className = 'options-grid';
+    if (letters.length === 4) {
+      gridEl.classList.add('cols-4');
+    } else if (letters.length >= 5) {
+      gridEl.classList.add('cols-5');
+    }
+    if (q.verticalOptions) {
+      gridEl.classList.add('vertical-options');
+    }
+  }
+
+  function checkWideOptionImage(img, gridEl) {
+    const evaluate = () => {
+      if (img.naturalHeight > 0 && img.naturalWidth >= 200 && img.naturalWidth / img.naturalHeight >= 2.2) {
+        gridEl.classList.add('vertical-options');
+      }
+    };
+    if (img.complete) {
+      evaluate();
+    } else {
+      img.addEventListener('load', evaluate, { once: true });
+    }
+  }
+
+  function updateKeyboardHint(letters) {
+    if (!kbdHintEl) return;
+    const letterHint = letters.join(' / ');
+    const numHint = letters.map((_, idx) => idx + 1).join(' / ');
+    kbdHintEl.textContent = `Kısayol: ${letterHint} veya ${numHint} • Enter ile geç`;
+  }
+
   function renderCurrentQuestion() {
     clearTimers();
     isTransitioning = false;
     timeoutToastEl.classList.add('hidden');
 
     const q = activeQuestions[currentIndex];
+    const letters = getOptionLetters(q);
     selectedOption = null;
 
     // Header & progress
@@ -154,7 +358,9 @@
 
     // Options
     optionsGridEl.innerHTML = '';
-    ['A', 'B', 'C'].forEach((letter) => {
+    configureOptionsGridLayout(optionsGridEl, q, letters);
+
+    letters.forEach((letter) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'option-card';
@@ -170,6 +376,7 @@
         img.className = 'option-img';
         img.src = q.options[letter];
         img.alt = `Seçenek ${letter}`;
+        checkWideOptionImage(img, optionsGridEl);
         btn.appendChild(img);
       } else {
         const val = document.createElement('span');
@@ -182,6 +389,7 @@
       optionsGridEl.appendChild(btn);
     });
 
+    updateKeyboardHint(letters);
     updateNextButtonLabel();
     startQuestionTimer();
   }
@@ -201,6 +409,9 @@
 
   function handleSelectOption(letter) {
     if (isTransitioning) return;
+    const q = activeQuestions[currentIndex];
+    if (!q || !q.options || !(letter in q.options)) return;
+
     selectedOption = letter;
 
     const cards = optionsGridEl.querySelectorAll('.option-card');
@@ -287,6 +498,7 @@
 
   function finishExam() {
     clearTimers();
+    isTransitioning = false;
     timeoutToastEl.classList.add('hidden');
 
     // Fill any unvisited questions (e.g., if user clicked "Sınavı Bitir" early) as null
@@ -318,7 +530,8 @@
     resWrongEl.textContent = String(wrong);
     resBlankEl.textContent = String(blank);
     resRateEl.textContent = `%${rate}`;
-    resultsSubtitleEl.textContent = `Toplam ${total} soru değerlendirildi • Süre: ${mins} dk ${secs} sn`;
+    const examTitlePrefix = currentExam ? `${currentExam.title} • ` : '';
+    resultsSubtitleEl.textContent = `${examTitlePrefix}Toplam ${total} soru değerlendirildi • Süre: ${mins} dk ${secs} sn`;
 
     const wrongOrBlank = activeQuestions.filter((q) => userAnswers[q.id] !== q.answer);
     if (wrongOrBlank.length > 0) {
@@ -378,6 +591,8 @@
   }
 
   function openReviewModal(q, ans) {
+    const letters = getOptionLetters(q);
+
     modalTitleEl.textContent = `Soru ${q.id}: ${q.text}`;
     if (ans === null) {
       modalStatusEl.textContent = `Cevaplanmadı (Boş) • Doğru Cevap: ${q.answer}`;
@@ -389,6 +604,7 @@
 
     if (q.promptImage) {
       modalPromptImgEl.src = q.promptImage;
+      modalPromptImgEl.alt = `Soru ${q.id} görseli`;
       modalPromptStageEl.classList.remove('hidden');
     } else {
       modalPromptImgEl.removeAttribute('src');
@@ -396,7 +612,9 @@
     }
 
     modalOptionsEl.innerHTML = '';
-    ['A', 'B', 'C'].forEach((letter) => {
+    configureOptionsGridLayout(modalOptionsEl, q, letters);
+
+    letters.forEach((letter) => {
       const card = document.createElement('div');
       card.className = 'option-card';
       card.style.cursor = 'default';
@@ -416,6 +634,7 @@
         img.className = 'option-img';
         img.src = q.options[letter];
         img.alt = `Seçenek ${letter}`;
+        checkWideOptionImage(img, modalOptionsEl);
         card.appendChild(img);
       } else {
         const val = document.createElement('span');
@@ -435,7 +654,39 @@
   }
 
   // Event listeners
-  startBtn.addEventListener('click', () => startExam(allQuestions));
+  if (levelFiltersEl) {
+    levelFiltersEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-btn');
+      if (!btn) return;
+      activeLevelFilter = btn.dataset.level || 'all';
+      levelFiltersEl.querySelectorAll('.filter-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderExamSelector();
+    });
+  }
+
+  if (backToMenuBtn) {
+    backToMenuBtn.addEventListener('click', () => {
+      if (!quizScreen.classList.contains('hidden')) {
+        if (!confirm('Devam eden sınavdan çıkıp kitapçık seçimine dönmek istiyor musunuz?')) {
+          return;
+        }
+      }
+      goToStartScreen();
+    });
+  }
+
+  if (chooseOtherBtn) {
+    chooseOtherBtn.addEventListener('click', goToStartScreen);
+  }
+
+  startBtn.addEventListener('click', () => {
+    const selected = getSelectedExam();
+    if (selected) {
+      startExam(selected, selected.questions);
+    }
+  });
 
   nextBtn.addEventListener('click', () => {
     if (isTransitioning) return;
@@ -452,12 +703,16 @@
     }
   });
 
-  restartBtn.addEventListener('click', () => startExam(allQuestions));
+  restartBtn.addEventListener('click', () => {
+    if (currentExam) {
+      startExam(currentExam, currentExam.questions);
+    }
+  });
 
   retryWrongBtn.addEventListener('click', () => {
     const subset = activeQuestions.filter((q) => userAnswers[q.id] !== q.answer);
-    if (subset.length > 0) {
-      startExam(subset);
+    if (subset.length > 0 && currentExam) {
+      startExam(currentExam, subset);
     }
   });
 
@@ -483,13 +738,23 @@
     }
     if (quizScreen.classList.contains('hidden') || isTransitioning) return;
 
+    const q = activeQuestions[currentIndex];
+    const letters = getOptionLetters(q);
     const k = e.key.toUpperCase();
-    if (k === 'A' || k === '1') handleSelectOption('A');
-    else if (k === 'B' || k === '2') handleSelectOption('B');
-    else if (k === 'C' || k === '3') handleSelectOption('C');
-    else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+
+    if (letters.includes(k)) {
+      handleSelectOption(k);
+    } else if (/^[1-5]$/.test(e.key)) {
+      const idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < letters.length) {
+        handleSelectOption(letters[idx]);
+      }
+    } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
       e.preventDefault();
       commitAndAdvance(false);
     }
   });
+
+  // Initial render
+  renderExamSelector();
 })();

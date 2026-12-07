@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BİLSEM Sınavı — 50 Soru (Kolay Seviye)</title>
+  <title>BİLSEM Hazırlık Sınavları</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,17 +11,36 @@
     <header class="brand-bar">
       <div class="brand-left">
         <span class="brand-pill">BİLSEM SINAVI</span>
-        <span class="level-pill">Kolay Seviye</span>
+        <span id="headerLevelPill" class="level-pill">Tüm Seviyeler</span>
+        <span id="headerExamName" class="header-exam-name hidden"></span>
       </div>
+      <button id="backToMenuBtn" type="button" class="btn btn-secondary btn-sm hidden">
+        ← Sınav Seçimi
+      </button>
     </header>
 
     <!-- START SCREEN -->
     <section id="startScreen" class="card">
       <div class="start-hero">
-        <h1>BİLSEM Hazırlık Sınavı</h1>
-        <p class="start-subtitle">
-          Kitapçıktaki 50 görsel mantık ve dikkat sorusu ile süreli deneme sınavı.
+        <h1>BİLSEM Hazırlık Sınavları</h1>
+        <p id="startSubtitle" class="start-subtitle">
+          Aşağıdan çözmek istediğiniz kitapçığı seçin ve süreli deneme sınavını başlatın.
         </p>
+
+        <!-- EXAM SELECTOR -->
+        <div class="selector-panel">
+          <div class="selector-head">
+            <h3>Kitapçık Seçimi (<span id="examCountBadge">14</span> Sınav)</h3>
+            <div id="levelFilters" class="filter-tabs">
+              <button type="button" class="filter-btn active" data-level="all">Tümü</button>
+              <button type="button" class="filter-btn" data-level="Kolay">Kolay</button>
+              <button type="button" class="filter-btn" data-level="Orta">Orta</button>
+              <button type="button" class="filter-btn" data-level="Zor">Zor</button>
+              <button type="button" class="filter-btn" data-level="Karma">Karma</button>
+            </div>
+          </div>
+          <div id="examGrid" class="exam-grid"></div>
+        </div>
 
         <div class="info-grid">
           <div class="info-box">
@@ -111,7 +130,7 @@
           <button id="finishEarlyBtn" type="button" class="btn btn-ghost-danger">
             Sınavı Bitir
           </button>
-          <span class="kbd-hint">Kısayol: A / B / C veya 1 / 2 / 3 • Enter ile geç</span>
+          <span id="kbdHint" class="kbd-hint">Kısayol: A / B / C veya 1 / 2 / 3 • Enter ile geç</span>
           <button id="nextBtn" type="button" class="btn btn-secondary">
             Soruyu Atla →
           </button>
@@ -151,6 +170,9 @@
         </button>
         <button id="retryWrongBtn" type="button" class="btn btn-secondary hidden">
           Yanlış ve Boşları Tekrar Çöz
+        </button>
+        <button id="chooseOtherBtn" type="button" class="btn btn-secondary">
+          Başka Sınav Seç
         </button>
       </div>
 
